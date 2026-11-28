@@ -29,13 +29,24 @@ dotnet test tests/Tests/Tests.csproj
 dotnet pack src/SplitNearGuard/SplitNearGuard.csproj -c Release -o artifacts
 ```
 
-When release assets are available, download the package and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/alirezaRanjbar4/split-near-guard/releases), verify the checksum, and install the downloaded package using a local-only NuGet configuration:
+When release assets are available, download the package and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/alirezaRanjbar4/split-near-guard/releases) into a `download` folder, and verify the package checksum. Create `NuGet.Config` beside that folder:
+
+```xml
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="./download" />
+  </packageSources>
+</configuration>
+```
+
+Then install with the .NET 10 SDK:
 
 ```sh
 dotnet tool install SplitNearGuard.Tool --version 0.1.0 --tool-path ./tool --configfile ./NuGet.Config
 ./tool/split-near-guard examples/train.jsonl examples/validation.jsonl --threshold 0.5
 ```
 
-Set the local package source in `NuGet.Config` to the directory containing the downloaded package. The installed tool requires the .NET 10 runtime. A checksum supplied with a package detects accidental corruption, not authorship.
+The installed tool requires the .NET 10 runtime. A checksum supplied with a package detects accidental corruption, not authorship.
 
 See [contributing](CONTRIBUTING.md), [roadmap](ROADMAP.md), [changelog](CHANGELOG.md) and [license](LICENSE). Existing tools include [AllenAI Duplodocus](https://github.com/allenai/duplodocus), which handles larger corpora with exact and MinHash deduplication; this project instead offers a bounded, exhaustive C# cross-split check. For general leakage guidance see [scikit-learn’s common pitfalls](https://github.com/scikit-learn/scikit-learn/blob/main/doc/common_pitfalls.rst).
