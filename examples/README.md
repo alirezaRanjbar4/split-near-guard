@@ -1,0 +1,1 @@
+The synthetic example has three word trigrams on each side and two in common. Its Jaccard score is 2/4 = 0.5. Run the command in the [README](../README.md) to detect it. No real user data is included.
