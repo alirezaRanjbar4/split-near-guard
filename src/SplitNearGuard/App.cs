@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace SplitNearGuard;
 
 public sealed record Match(string TrainId, string ValidationId, double Jaccard);
-public sealed record Result(int SchemaVersion, string TrainSha256, string ValidationSha256, int TrainRows, int ValidationRows, double Threshold, long PairsExamined, long MatchingPairs, bool MatchesTruncated, IReadOnlyList<Match> Matches);
+public sealed record Result(int SchemaVersion, string TrainSha256, string ValidationSha256, int TrainRows, int ValidationRows, double Threshold, int ShingleWidth, long PairsExamined, long MatchingPairs, bool MatchesTruncated, IReadOnlyList<Match> Matches);
 
 public static class App
 {
@@ -15,14 +15,21 @@ public static class App
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
-        if (args is ["--help"] or ["-h"]) { output.WriteLine("split-near-guard TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1]\n0: no matches; 1: matches; 2: invalid input. Offline word-trigram Jaccard; not semantic similarity."); return 0; }
+        if (args is ["--help"] or ["-h"]) { output.WriteLine("split-near-guard TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10]\n0: no matches; 1: matches; 2: invalid input. Offline word-shingle Jaccard; not semantic similarity."); return 0; }
         if (args is ["--version"]) { output.WriteLine("0.1.0"); return 0; }
         try
         {
-            if (args.Length is not (2 or 4) || args[0].StartsWith('-') || args[1].StartsWith('-') || (args.Length == 4 && args[2] != "--threshold")) throw new InvalidDataException("Expected TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1].");
+            if (args.Length < 2 || args.Length > 6 || args.Length % 2 != 0 || args[0].StartsWith('-') || args[1].StartsWith('-')) throw new InvalidDataException("Expected TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10].");
             double threshold = 0.8;
-            if (args.Length == 4 && (!double.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out threshold) || !double.IsFinite(threshold) || threshold is < 0 or > 1)) throw new InvalidDataException("Threshold must be finite and between 0 and 1.");
-            var result = Compare(args[0], args[1], threshold);
+            int width = 3; var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 2; i < args.Length; i += 2)
+            {
+                if (!seen.Add(args[i])) throw new InvalidDataException("Options must not be repeated.");
+                if (args[i] == "--threshold") { if (!double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out threshold) || !double.IsFinite(threshold) || threshold is < 0 or > 1) throw new InvalidDataException("Threshold must be finite and between 0 and 1."); }
+                else if (args[i] == "--shingle-width") { if (!int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out width) || width is < 1 or > 10) throw new InvalidDataException("Shingle width must be an integer from 1 to 10."); }
+                else throw new InvalidDataException("Unknown option.");
+            }
+            var result = Compare(args[0], args[1], threshold, width);
             output.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
             return result.MatchingPairs > 0 ? 1 : 0;
         }
@@ -33,11 +40,12 @@ public static class App
         }
     }
 
-    public static Result Compare(string trainPath, string validationPath, double threshold)
+    public static Result Compare(string trainPath, string validationPath, double threshold, int shingleWidth = 3)
     {
         if (!double.IsFinite(threshold) || threshold is < 0 or > 1) throw new InvalidDataException("Threshold must be between 0 and 1.");
-        var train = Read(trainPath);
-        var validation = Read(validationPath);
+        if (shingleWidth is < 1 or > 10) throw new InvalidDataException("Shingle width must be between 1 and 10.");
+        var train = Read(trainPath, shingleWidth);
+        var validation = Read(validationPath, shingleWidth);
         var matches = new List<Match>();
         long count = 0;
         foreach (var left in train.Rows)
@@ -49,10 +57,10 @@ public static class App
                 count++;
                 if (matches.Count < 1000) matches.Add(new(left.Id, right.Id, score));
             }
-        return new(1, train.Hash, validation.Hash, train.Rows.Count, validation.Rows.Count, threshold, (long)train.Rows.Count * validation.Rows.Count, count, count > matches.Count, matches);
+        return new(1, train.Hash, validation.Hash, train.Rows.Count, validation.Rows.Count, threshold, shingleWidth, (long)train.Rows.Count * validation.Rows.Count, count, count > matches.Count, matches);
     }
 
-    private static Input Read(string path)
+    private static Input Read(string path, int width)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         const int maxBytes = 4 * 1024 * 1024;
@@ -81,8 +89,8 @@ public static class App
             if (tokens.Length == 0) throw new InvalidDataException("Text has no tokens.");
             var shingles = new HashSet<string>(StringComparer.Ordinal);
             static string Encode(IEnumerable<string> words) => string.Concat(words.Select(word => word.Length.ToString(CultureInfo.InvariantCulture) + ":" + word));
-            if (tokens.Length < 3) shingles.Add(Encode(tokens));
-            else for (var i = 0; i <= tokens.Length - 3; i++) shingles.Add(Encode(tokens.Skip(i).Take(3)));
+            if (tokens.Length < width) shingles.Add(Encode(tokens));
+            else for (var i = 0; i <= tokens.Length - width; i++) shingles.Add(Encode(tokens.Skip(i).Take(width)));
             rows.Add(new(name, shingles));
         }
         if (rows.Count == 0) throw new InvalidDataException("Input is empty.");

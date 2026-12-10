@@ -12,6 +12,21 @@ public sealed class ComparisonTests : IDisposable
     private static (int code, string output, string error) Run(params string[] args) { using var o = new StringWriter(); using var e = new StringWriter(); var code = App.Run(args, o, e); return (code, o.ToString(), e.ToString()); }
 
     [Fact]
+    public void WidthChangesScoreAndIsRecorded()
+    {
+        var a = Input("{\"id\":\"a\",\"text\":\"one two three\"}");
+        var b = Input("{\"id\":\"b\",\"text\":\"one two four\"}");
+        var result = Run(a, b, "--shingle-width", "1", "--threshold", "0.5");
+        Assert.Equal(1, result.code);
+        using var json = JsonDocument.Parse(result.output);
+        Assert.Equal(1, json.RootElement.GetProperty("shingleWidth").GetInt32());
+        Assert.Equal(0.5, json.RootElement.GetProperty("matches")[0].GetProperty("jaccard").GetDouble());
+        Assert.Equal(0, Run(a, b, "--threshold", "0.5").code);
+        foreach (var width in new[] { "0", "11", "1.5" }) { var invalid = Run(a, b, "--shingle-width", width); Assert.Equal(2, invalid.code); Assert.Empty(invalid.output); }
+        Assert.Equal(2, Run(a, b, "--shingle-width", "1", "--shingle-width", "2").code);
+    }
+
+    [Fact]
     public void HandCalculatedOverlapAndExactThreshold()
     {
         var a = Input("{\"id\":\"train\",\"text\":\"one two three four\"}\n");
