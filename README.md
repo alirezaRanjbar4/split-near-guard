@@ -1,6 +1,6 @@
 # Split Near Guard
 
-An offline C#/.NET CLI that flags similar text across training and validation JSONL files before model evaluation. It compares sets of word trigrams with exact Jaccard similarity. It is intended for small datasets: it does not use embeddings, understand meaning, train models, delete records or guarantee that data is leakage-free.
+An offline C#/.NET CLI that flags similar text across training and validation JSONL files before model evaluation. It compares sets of word shingles with exact Jaccard similarity. It is intended for small datasets: it does not use embeddings, understand meaning, train models, delete records or guarantee that data is leakage-free.
 
 ## Quick start
 
@@ -12,7 +12,7 @@ The [synthetic example](examples/README.md) reports one pair at score 0.5 and ex
 
 Each UTF-8 JSONL line must have exactly two fields: `{"id":"case-1","text":"some input text"}`. IDs are nonblank, case-sensitive and unique within each file, at most 128 UTF-16 characters and cannot contain control characters. Text must be nonblank and at most 4096 UTF-16 characters. Duplicate or unknown properties and blank lines are rejected. A UTF-8 BOM is accepted.
 
-Text is Unicode NFKC normalized, lowercased invariantly and split on whitespace. Punctuation remains part of tokens. Each set contains all contiguous three-token shingles; one- and two-token texts use their whole token sequence as one shingle. Jaccard is intersection size divided by union size. Repeated shingles count once. A score at or above the supplied threshold matches; the default is 0.8, range 0–1. At threshold 0 even disjoint pairs match.
+Text is Unicode NFKC normalized, lowercased invariantly and split on whitespace. Punctuation remains part of tokens. Each set contains all contiguous shingles of the specified width (`--shingle-width`, integer 1–10, default 3); shorter texts use their whole token sequence as one shingle. The report records the selected width. Jaccard is intersection size divided by union size. Repeated shingles count once. A score at or above the supplied threshold matches; the default is 0.8, range 0–1. At threshold 0 even disjoint pairs match.
 
 The JSON report includes input byte SHA-256 hashes, row counts, pair count, total matching pairs and at most the first 1000 matches in input order, with a truncation flag. It includes **record IDs and scores**, but not source text; treat IDs, counts and hashes as potentially sensitive. Inputs are read without modification.
 
