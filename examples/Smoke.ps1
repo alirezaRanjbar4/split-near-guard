@@ -12,9 +12,11 @@ $oldCache = $env:NUGET_PACKAGES
 try {
     $env:NUGET_PACKAGES = Join-Path $run 'packages'
     $toolDir = Join-Path $run 'tool'
-    dotnet tool install SplitNearGuard.Tool --version 0.2.0 --tool-path $toolDir --configfile $config --no-cache
+    dotnet tool install SplitNearGuard.Tool --version 0.2.1 --tool-path $toolDir --configfile $config --no-cache
     if ($LASTEXITCODE -ne 0) { throw 'Installation failed.' }
     $tool = Join-Path $toolDir 'split-near-guard'
+    $reportedVersion = & $tool --version
+    if ($LASTEXITCODE -ne 0 -or $reportedVersion.Trim() -ne '0.2.1') { throw 'Installed version mismatch.' }
     $train = Join-Path $PSScriptRoot 'train.jsonl'
     $validation = Join-Path $PSScriptRoot 'validation.jsonl'
     $before = (Get-FileHash $train -Algorithm SHA256).Hash
