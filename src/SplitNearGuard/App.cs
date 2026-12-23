@@ -16,7 +16,7 @@ public static class App
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
         if (args is ["--help"] or ["-h"]) { output.WriteLine("split-near-guard TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10]\n0: no matches; 1: matches; 2: invalid input. Offline word-shingle Jaccard; not semantic similarity."); return 0; }
-        if (args is ["--version"]) { output.WriteLine("0.1.0"); return 0; }
+        if (args is ["--version"]) { output.WriteLine(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "unknown"); return 0; }
         try
         {
             if (args.Length < 2 || args.Length > 6 || args.Length % 2 != 0 || args[0].StartsWith('-') || args[1].StartsWith('-')) throw new InvalidDataException("Expected TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10].");

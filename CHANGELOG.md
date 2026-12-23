@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+Make `--version` report the package assembly version instead of a stale hard-coded value.
+
 ## 0.2.0
 
 Added a configurable word-shingle width from 1 to 10, retaining 3 as the default. Reports include the selected width.

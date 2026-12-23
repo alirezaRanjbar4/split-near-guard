@@ -12,6 +12,16 @@ public sealed class ComparisonTests : IDisposable
     private static (int code, string output, string error) Run(params string[] args) { using var o = new StringWriter(); using var e = new StringWriter(); var code = App.Run(args, o, e); return (code, o.ToString(), e.ToString()); }
 
     [Fact]
+    public void VersionOutputMatchesAssemblyVersion()
+    {
+        var expected = typeof(App).Assembly.GetName().Version?.ToString(3) ?? throw new InvalidOperationException("Assembly version is missing.");
+        var result = Run("--version");
+        Assert.Equal(0, result.code);
+        Assert.Equal(expected + Environment.NewLine, result.output);
+        Assert.Empty(result.error);
+    }
+
+    [Fact]
     public void WidthChangesScoreAndIsRecorded()
     {
         var a = Input("{\"id\":\"a\",\"text\":\"one two three\"}");

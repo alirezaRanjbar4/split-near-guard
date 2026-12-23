@@ -43,7 +43,7 @@ When release assets are available, download the package and `SHA256SUMS.txt` fro
 Then install with the .NET 10 SDK:
 
 ```sh
-dotnet tool install SplitNearGuard.Tool --version 0.2.0 --tool-path ./tool --configfile ./NuGet.Config
+dotnet tool install SplitNearGuard.Tool --version 0.2.1 --tool-path ./tool --configfile ./NuGet.Config
 ./tool/split-near-guard examples/train.jsonl examples/validation.jsonl --threshold 0.5
 ```
 
