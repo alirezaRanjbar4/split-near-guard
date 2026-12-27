@@ -16,6 +16,14 @@ Text is Unicode NFKC normalized, lowercased invariantly and split on whitespace.
 
 The JSON report includes input byte SHA-256 hashes, row counts, pair count, total matching pairs and at most the first 1000 matches in input order, with a truncation flag. It includes **record IDs and scores**, but not source text; treat IDs, counts and hashes as potentially sensitive. Inputs are read without modification.
 
+For a CI log without record IDs, run the current source with `--max-matches 0`. Use a value from 0 to 1000 to keep a smaller sample. This option is available after 0.2.1.
+
+```sh
+dotnet run --project src/SplitNearGuard -- train.jsonl validation.jsonl --threshold 0.8 --max-matches 0
+```
+
+The limit changes only the detail list. The total and exit status still cover every pair. `matchesTruncated` is true when the total exceeds the number returned. Counts and file hashes remain visible. The comparison skips an intersection when even complete containment would fall below the threshold.
+
 Each input is limited to 4 MiB, 500 rows and 16384 UTF-16 characters per JSON line. This exhaustive method examines up to 250,000 cross-file pairs and keeps shingles in memory. It is not a scalable corpus deduplicator. Input snapshots are not atomic if files change concurrently.
 
 Similar wording may represent unrelated examples, and paraphrases, punctuation differences, short text edits and cross-language equivalents may be missed. Review matches rather than deleting data automatically. A clean report does not prove independence or valid evaluation.

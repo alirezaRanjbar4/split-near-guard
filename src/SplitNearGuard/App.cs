@@ -15,21 +15,28 @@ public static class App
 
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
-        if (args is ["--help"] or ["-h"]) { output.WriteLine("split-near-guard TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10]\n0: no matches; 1: matches; 2: invalid input. Offline word-shingle Jaccard; not semantic similarity."); return 0; }
+        if (args is ["--help"] or ["-h"]) { output.WriteLine("split-near-guard TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10] [--max-matches 0..1000]\n0: no matches; 1: matches; 2: invalid input. Offline word-shingle Jaccard; not semantic similarity."); return 0; }
         if (args is ["--version"]) { output.WriteLine(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "unknown"); return 0; }
         try
         {
-            if (args.Length < 2 || args.Length > 6 || args.Length % 2 != 0 || args[0].StartsWith('-') || args[1].StartsWith('-')) throw new InvalidDataException("Expected TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10].");
+            if (args.Length < 2 || args.Length > 8 || args.Length % 2 != 0 || args[0].StartsWith('-') || args[1].StartsWith('-')) throw new InvalidDataException("Expected TRAIN.jsonl VALIDATION.jsonl [--threshold 0..1] [--shingle-width 1..10] [--max-matches 0..1000].");
             double threshold = 0.8;
-            int width = 3; var seen = new HashSet<string>(StringComparer.Ordinal);
+            int width = 3;
+            int maxMatches = 1000;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 2; i < args.Length; i += 2)
             {
                 if (!seen.Add(args[i])) throw new InvalidDataException("Options must not be repeated.");
                 if (args[i] == "--threshold") { if (!double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out threshold) || !double.IsFinite(threshold) || threshold is < 0 or > 1) throw new InvalidDataException("Threshold must be finite and between 0 and 1."); }
                 else if (args[i] == "--shingle-width") { if (!int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out width) || width is < 1 or > 10) throw new InvalidDataException("Shingle width must be an integer from 1 to 10."); }
+                else if (args[i] == "--max-matches")
+                {
+                    if (!int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out maxMatches) || maxMatches is < 0 or > 1000)
+                        throw new InvalidDataException("Max matches must be an integer from 0 to 1000.");
+                }
                 else throw new InvalidDataException("Unknown option.");
             }
-            var result = Compare(args[0], args[1], threshold, width);
+            var result = Compare(args[0], args[1], threshold, width, maxMatches);
             output.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
             return result.MatchingPairs > 0 ? 1 : 0;
         }
@@ -40,7 +47,10 @@ public static class App
         }
     }
 
-    public static Result Compare(string trainPath, string validationPath, double threshold, int shingleWidth = 3)
+    public static Result Compare(string trainPath, string validationPath, double threshold, int shingleWidth = 3) =>
+        Compare(trainPath, validationPath, threshold, shingleWidth, 1000);
+
+    private static Result Compare(string trainPath, string validationPath, double threshold, int shingleWidth, int maxMatches)
     {
         if (!double.IsFinite(threshold) || threshold is < 0 or > 1) throw new InvalidDataException("Threshold must be between 0 and 1.");
         if (shingleWidth is < 1 or > 10) throw new InvalidDataException("Shingle width must be between 1 and 10.");
@@ -51,11 +61,21 @@ public static class App
         foreach (var left in train.Rows)
             foreach (var right in validation.Rows)
             {
-                var intersection = left.Shingles.Count(right.Shingles.Contains);
-                var score = (double)intersection / (left.Shingles.Count + right.Shingles.Count - intersection);
+                var smaller = left.Shingles;
+                var larger = right.Shingles;
+                if (smaller.Count > larger.Count) (smaller, larger) = (larger, smaller);
+
+                // Even a full subset cannot score above this ratio. Equality must still match.
+                if ((double)smaller.Count / larger.Count < threshold) continue;
+
+                var intersection = 0;
+                foreach (var shingle in smaller)
+                    if (larger.Contains(shingle)) intersection++;
+
+                var score = (double)intersection / (smaller.Count + larger.Count - intersection);
                 if (score < threshold) continue;
                 count++;
-                if (matches.Count < 1000) matches.Add(new(left.Id, right.Id, score));
+                if (matches.Count < maxMatches) matches.Add(new(left.Id, right.Id, score));
             }
         return new(1, train.Hash, validation.Hash, train.Rows.Count, validation.Rows.Count, threshold, shingleWidth, (long)train.Rows.Count * validation.Rows.Count, count, count > matches.Count, matches);
     }
