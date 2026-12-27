@@ -12,6 +12,45 @@ public sealed class ComparisonTests : IDisposable
     private static (int code, string output, string error) Run(params string[] args) { using var o = new StringWriter(); using var e = new StringWriter(); var code = App.Run(args, o, e); return (code, o.ToString(), e.ToString()); }
 
     [Fact]
+    public void MaxMatchesCanHideIdsOrKeepOnlyTheFirstMatch()
+    {
+        var train = Input("""{"id":"private-a","text":"a b"}""");
+        var valid = Input("""
+            {"id":"private-b","text":"a b"}
+            {"id":"private-c","text":"a b"}
+            """);
+        var hidden = Run(train, valid, "--max-matches", "0");
+        Assert.Equal(1, hidden.code);
+        Assert.DoesNotContain("private-", hidden.output);
+        using var result = JsonDocument.Parse(hidden.output);
+        Assert.True(result.RootElement.GetProperty("matchesTruncated").GetBoolean());
+        Assert.Equal(2, result.RootElement.GetProperty("matchingPairs").GetInt32());
+        Assert.Equal(0, result.RootElement.GetProperty("matches").GetArrayLength());
+
+        var limited = Run(train, valid, "--threshold", "1", "--max-matches", "1", "--shingle-width", "1");
+        Assert.Equal(1, limited.code);
+        Assert.Contains("private-b", limited.output);
+        Assert.DoesNotContain("private-c", limited.output);
+        foreach (var bad in new[] { "1001", "-1", "2.5" })
+            Assert.Equal(2, Run(train, valid, "--max-matches", bad).code);
+    }
+
+    [Fact]
+    public void UnequalSetSizesPreserveInclusiveThresholdAndEitherDirection()
+    {
+        var shortText = Input("""{"id":"s","text":"a b"}""");
+        var longText = Input("""{"id":"l","text":"a b c d e f"}""");
+        var boundary = 2.0 / 6;
+        foreach (var (a, b) in new[] { (shortText, longText), (longText, shortText) })
+        {
+            var result = App.Compare(a, b, boundary, 1);
+            Assert.Equal(boundary, Assert.Single(result.Matches).Jaccard);
+            Assert.Equal(1, result.PairsExamined);
+            Assert.Empty(App.Compare(a, b, Math.BitIncrement(boundary), 1).Matches);
+        }
+    }
+
+    [Fact]
     public void VersionOutputMatchesAssemblyVersion()
     {
         var expected = typeof(App).Assembly.GetName().Version?.ToString(3) ?? throw new InvalidOperationException("Assembly version is missing.");

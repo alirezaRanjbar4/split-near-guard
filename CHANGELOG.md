@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Add `--max-matches` for compact reports, including zero for counts without IDs. Skip impossible matches using the exact set-size bound and scan the smaller set for each remaining pair.
+
 ## 0.2.1
 
 Make `--version` report the package assembly version instead of a stale hard-coded value.
