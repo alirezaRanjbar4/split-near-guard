@@ -36,6 +36,38 @@ public sealed class ComparisonTests : IDisposable
     }
 
     [Fact]
+    public void ZeroThresholdCountsAllPairsAfterTheDetailLimit()
+    {
+        var train = Input("""
+            {"id":"a","text":"red blue"}
+            {"id":"b","text":"green"}
+            """);
+        var validation = Input("""
+            {"id":"x","text":"yellow"}
+            {"id":"y","text":"red blue"}
+            {"id":"z","text":"black"}
+            """);
+
+        foreach (var limit in new[] { "0", "1", "6" })
+        {
+            var result = Run(train, validation, "--threshold", "0", "--max-matches", limit);
+            Assert.Equal(1, result.code);
+            using var json = JsonDocument.Parse(result.output);
+            var report = json.RootElement;
+            Assert.Equal(6, report.GetProperty("matchingPairs").GetInt64());
+            Assert.Equal(int.Parse(limit), report.GetProperty("matches").GetArrayLength());
+            Assert.Equal(limit != "6", report.GetProperty("matchesTruncated").GetBoolean());
+            if (limit != "0")
+            {
+                var first = report.GetProperty("matches")[0];
+                Assert.Equal("a", first.GetProperty("trainId").GetString());
+                Assert.Equal("x", first.GetProperty("validationId").GetString());
+                Assert.Equal(0, first.GetProperty("jaccard").GetDouble());
+            }
+        }
+    }
+
+    [Fact]
     public void UnequalSetSizesPreserveInclusiveThresholdAndEitherDirection()
     {
         var shortText = Input("""{"id":"s","text":"a b"}""");
