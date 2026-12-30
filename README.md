@@ -23,12 +23,15 @@ dotnet run --project src/SplitNearGuard -- train.jsonl validation.jsonl --thresh
 ```
 
 The limit changes only the detail list. The total and exit status still cover every pair. `matchesTruncated` is true when the total exceeds the number returned. Counts and file hashes remain visible. The comparison skips an intersection when even complete containment would fall below the threshold.
+At threshold 0, every pair matches, so scores are calculated only for the returned details.
 
 Each input is limited to 4 MiB, 500 rows and 16384 UTF-16 characters per JSON line. This exhaustive method examines up to 250,000 cross-file pairs and keeps shingles in memory. It is not a scalable corpus deduplicator. Input snapshots are not atomic if files change concurrently.
 
 Similar wording may represent unrelated examples, and paraphrases, punctuation differences, short text edits and cross-language equivalents may be missed. Review matches rather than deleting data automatically. A clean report does not prove independence or valid evaluation.
 
 ## Installation and development
+
+Hosted CI runs on Linux, Windows and Intel macOS. The workflow does not currently verify macOS ARM64.
 
 From a checkout with the .NET 10 SDK:
 

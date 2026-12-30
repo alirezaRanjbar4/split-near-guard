@@ -61,6 +61,13 @@ public static class App
         foreach (var left in train.Rows)
             foreach (var right in validation.Rows)
             {
+                // At zero every pair qualifies, so no score is needed once details are full.
+                if (threshold == 0 && matches.Count == maxMatches)
+                {
+                    count++;
+                    continue;
+                }
+
                 var smaller = left.Shingles;
                 var larger = right.Shingles;
                 if (smaller.Count > larger.Count) (smaller, larger) = (larger, smaller);
