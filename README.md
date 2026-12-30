@@ -31,6 +31,8 @@ Similar wording may represent unrelated examples, and paraphrases, punctuation d
 
 ## Installation and development
 
+Hosted CI runs on Linux, Windows and Intel macOS. The workflow does not currently verify macOS ARM64.
+
 From a checkout with the .NET 10 SDK:
 
 ```sh
